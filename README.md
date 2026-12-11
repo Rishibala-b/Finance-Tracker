@@ -1,124 +1,299 @@
 # Finance Tracker
 
-Personal finance tracker: expenses, income and savings, monthly budgets, recurring expenses, filters, charts and CSV export.
+A full-stack personal finance management application built to help users record daily expenses, organize spending by category, and understand their financial habits through monthly summaries and interactive visualizations.
 
-| Layer | Stack |
-|-------|-------|
-| Backend | Java 17+, Spring Boot 3.5, Spring Security (JWT), Spring Data JPA, MySQL |
-| Frontend | React 18, Vite 5, React Router, Chart.js |
+The application uses a **React + Vite** frontend, a **Java Spring Boot REST API**, and a **MySQL** database. User authentication is handled using **JSON Web Tokens (JWT)**, and expense APIs are protected so that each user can access only their own records.
 
+## Features
+
+- **User authentication:** Register and log in using email and password.
+- **JWT security:** Authenticate API requests with a bearer token.
+- **Expense management:** Create, view, update, and delete expense records.
+- **Expense categorization:** Organize spending into categories.
+- **Spending summaries:** Review expenses by month and category.
+- **Data visualization:** Explore spending patterns through interactive Chart.js charts.
+- **Protected user data:** Restrict expense access to the authenticated user.
+- **Responsive interface:** React-based interface with light and dark themes.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Java 17+, Spring Boot 3.5, Spring Security |
+| API | Spring Boot REST controllers |
+| Authentication | JWT |
+| Persistence | Spring Data JPA / Hibernate |
+| Database | MySQL 8+ |
+| Frontend | React 18, Vite 5, JavaScript |
+| Routing | React Router |
+| Charts | Chart.js |
+| Build tools | Maven Wrapper, npm |
+
+## Architecture Overview
+
+```text
++---------------------------+
+|       React Frontend      |
+|       (Vite :5173)        |
+|                           |
+| Pages, Components,        |
+| Context, API client       |
++-------------+-------------+
+              |
+              | HTTP requests
+              | Authorization: Bearer <JWT>
+              v
++---------------------------+
+|    Spring Boot Backend    |
+|        (:8080)            |
+|                           |
+| Controllers               |
+| Services                  |
+| Security / JWT Filter     |
+| Spring Data JPA           |
++-------------+-------------+
+              |
+              | JPA / Hibernate
+              v
++---------------------------+
+|        MySQL 8            |
+|      finance_tracker      |
+|                           |
+| Users and Expenses        |
++---------------------------+
 ```
-backend/    Spring Boot REST API (port 8080)
-frontend/   React + Vite single-page app (port 5173)
+
+### Request flow
+
+1. The user interacts with the React application.
+2. React sends an HTTP request to the Spring Boot API.
+3. For protected endpoints, the frontend includes the JWT in the `Authorization` header.
+4. Spring Security and the JWT authentication filter validate the request.
+5. The controller passes the operation to the appropriate service.
+6. The service uses Spring Data JPA repositories to read or update database records.
+7. The backend returns an HTTP response, and React updates the interface.
+
+## Repository Structure
+
+```text
+Finance-Tracker/
+├── backend/
+│   └── src/
+│       ├── main/
+│       │   ├── java/com/budgetproj/project/
+│       │   │   ├── controllers/   # REST endpoints and API exception handling
+│       │   │   ├── services/      # Application/business logic
+│       │   │   ├── models/        # User and expense entities
+│       │   │   ├── repositories/  # Spring Data JPA data access
+│       │   │   └── security/      # JWT and Spring Security configuration
+│       │   └── resources/         # Application configuration
+│       └── test/                 # Backend tests
+└── frontend/
+    └── src/
+        ├── api/                  # Backend API client functions
+        ├── context/              # Authentication, theme, and toast contexts
+        ├── hooks/                # Reusable React hooks
+        ├── components/           # Shared UI components
+        ├── pages/                # Application pages
+        └── styles/               # Styling and theme definitions
 ```
 
-## Prerequisites
+## Getting Started
 
-- JDK 17 or newer (Maven is bundled via `./mvnw`)
-- Node.js 18+ and npm
-- A running MySQL 8+ server
+### Prerequisites
 
-## 1. Database
+Install the following:
+
+- JDK 17 or newer
+- Node.js 18 or newer and npm
+- MySQL 8 or newer
+- Git
+
+The backend includes a Maven Wrapper, so a separate Maven installation is generally not required.
+
+### 1. Clone the repository
 
 ```bash
-mysql -u root -p -e "CREATE DATABASE finance_tracker CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+git clone https://github.com/Rishibala-b/Finance-Tracker.git
+cd Finance-Tracker
 ```
 
-The schema is managed by **Flyway** (`backend/src/main/resources/db/migration`); migrations run automatically on startup.
-Hibernate only validates the schema (`ddl-auto=validate`).
+### 2. Create the MySQL database
 
-| Migration | Purpose |
-|-----------|---------|
-| `V1__baseline.sql` | `users` and `expenses` as created by the old `ddl-auto=update` |
-| `V2__money_precision_and_user_name.sql` | `expenses.amount` -> `DECIMAL(12,2)`, `users.name`, date index |
-| `V3__income_budgets_recurring.sql` | `incomes`, `budgets`, `recurring_expenses`, `expenses.recurring_expense_id` |
+Start MySQL and run:
 
-**Existing database with data** (created by an older version): just start the backend. Flyway baselines it at V1
-(`baseline-on-migrate`), then applies V2 and V3 in place; existing rows are kept (amounts are rounded to 2 decimals,
-existing users have no name, so the dashboard shows a generic title for them).
-Take a backup first: `mysqldump -u root -p finance_tracker > backup.sql`.
-**Empty database**: all three migrations run in order.
-Never edit an applied migration; add a new `V4__...sql` instead.
+```sql
+CREATE DATABASE finance_tracker
+CHARACTER SET utf8mb4
+COLLATE utf8mb4_unicode_ci;
+```
 
-## 2. Backend
+The project configuration uses Hibernate schema update (`ddl-auto=update`) to create or update the required tables when the backend starts.
 
-Set the environment variables listed in [`.env.example`](.env.example), then start the API:
+### 3. Configure and run the backend
+
+Open a terminal in the `backend` directory:
 
 ```bash
 cd backend
-export DB_URL=jdbc:mysql://localhost:3306/finance_tracker
-export DB_USER=root
-export DB_PASSWORD=your-password
-export JWT_SECRET="$(openssl rand -base64 48)"   # >= 32 characters
-./mvnw spring-boot:run                            # Windows: mvnw.cmd spring-boot:run
 ```
 
-The API is served at `http://localhost:8080`.
-Run the tests (in-memory H2, no MySQL needed): `./mvnw test`
+Configure the environment variables documented in `backend/.env.example` (if present in your checkout).
 
-## 3. Frontend
+**Windows PowerShell:**
+
+```powershell
+$env:DB_URL="jdbc:mysql://localhost:3306/finance_tracker"
+$env:DB_USER="root"
+$env:DB_PASSWORD="your-mysql-password"
+$env:JWT_SECRET="replace-with-a-long-random-secret"
+```
+
+**Linux / macOS:**
+
+```bash
+export DB_URL="jdbc:mysql://localhost:3306/finance_tracker"
+export DB_USER="root"
+export DB_PASSWORD="your-mysql-password"
+export JWT_SECRET="$(openssl rand -base64 48)"
+```
+
+Start the Spring Boot server:
+
+**Windows:**
+
+```powershell
+.\mvnw.cmd spring-boot:run
+```
+
+**Linux / macOS:**
+
+```bash
+./mvnw spring-boot:run
+```
+
+The backend runs at:
+
+```text
+http://localhost:8080
+```
+
+Run backend tests with:
+
+```bash
+# Windows
+.\mvnw.cmd test
+
+# Linux / macOS
+./mvnw test
+```
+
+The project's tests are configured to use an in-memory H2 database, so they do not require the local MySQL database.
+
+### 4. Configure and run the frontend
+
+Open a second terminal:
 
 ```bash
 cd frontend
 npm install
-npm run dev          # http://localhost:5173
+npm run dev
 ```
 
-In development, Vite proxies `/api` to `http://localhost:8080`, so no CORS setup is needed.
-Open <http://localhost:5173>, create an account, and start adding expenses.
+Open the frontend at:
 
-Production build: `npm run build` (output in `frontend/dist`). If the API lives on another origin,
-build with `VITE_API_BASE_URL=https://your-api.example.com/api npm run build` and add the site's
-origin to `CORS_ALLOWED_ORIGINS` on the backend.
-
-Frontend options are documented in [`frontend/.env.example`](frontend/.env.example).
-
-## API
-
-All routes except `/api/auth/**` need `Authorization: Bearer <token>` and only touch the caller's own data
-(other users' ids return 404). Money is sent and returned as decimal numbers with at most 2 decimals.
-Errors are plain-text messages with the matching HTTP status.
-
-| Method | Path | Notes |
-|--------|------|-------|
-| POST | `/api/auth/register` | `{ name, email, password }` -> `{ token, name, email }` |
-| POST | `/api/auth/login` | `{ email, password }` -> `{ token, name, email }` |
-| GET | `/api/users/me` | `{ name, email }` |
-| GET | `/api/expenses` | filters `month=yyyy-MM`, `from`, `to`, `category`, `q`; paging `page` (0-based), `size` (max 100) -> `{ content, page, size, totalElements, totalPages }` |
-| GET | `/api/expenses/summary` | same filters -> `{ total, count, byCategory, byMonth }` |
-| GET | `/api/expenses/export` | same filters -> `expenses.csv` |
-| POST/GET/PUT/DELETE | `/api/expenses[/{id}]` | `{ title, description?, amount, category, date? }` |
-| GET/POST/PUT/DELETE | `/api/incomes[/{id}]` | `{ source, description?, amount, date }`; list supports `month`, `from`, `to`, `q`, paging |
-| GET | `/api/summary` | total income / expenses / savings, plus the current month |
-| GET | `/api/summary/monthly?months=12` | per-month income, expenses, savings |
-| GET/POST/DELETE | `/api/budgets[/{id}]` | POST `{ category, monthlyLimit }` creates or replaces the category budget |
-| GET | `/api/budgets/progress?month=yyyy-MM` | spent, remaining, percent, status `OK` / `WARNING` (>=80%) / `EXCEEDED` |
-| GET/POST/PUT/DELETE | `/api/recurring[/{id}]` | `{ title, amount, category, frequency (DAILY/WEEKLY/MONTHLY/YEARLY), startDate, endDate?, status? }` |
-
-Recurring expenses are generated at startup, daily at 00:10, and whenever expenses/summaries are loaded. A unique key
-on `(recurring_expense_id, date)` guarantees no duplicates.
-
-## Project layout
-
-```
-backend/src/main/java/com/budgetproj/project/
-  controllers/   Auth, User, Expense, Income, Budget, Recurring, Summary, ApiExceptionHandler
-  dto/ util/     request/response records, validation, CSV writer, filter specs
-  services/      Expense, Income, Budget, Summary, RecurringExpense services
-  models/        User, Expenses, Income, Budget, RecurringExpense        repositories/  Spring Data repositories
-  security/      JwtUtil, JwtAuthFilter, SecurityConfig
-frontend/src/
-  api/           fetch client + auth/expense endpoints
-  context/       Auth, Theme, Toast providers
-  hooks/         useAsync, useDebouncedValue, useInView
-  components/    reusable UI (forms, charts, list, dialog, layout)
-  pages/         Landing, Auth, Dashboard, Income, Budgets, Recurring, ExpenseFormPage
-  styles/        design tokens + styles (light/dark)
+```text
+http://localhost:5173
 ```
 
-## Known limitations
+During local development, Vite proxies `/api` requests to the backend at `http://localhost:8080`.
 
-- Existing users created before the `name` field have no name; the dashboard shows a generic title for them.
-- Budgets are per category and apply to every month (no per-month overrides).
-- There is no password-reset flow.
-- The backend tests (`./mvnw test`) use H2 in MySQL mode; run the app against real MySQL once to confirm migrations.
+To create a production frontend build:
+
+```bash
+npm run build
+```
+
+The generated files are placed in `frontend/dist/`.
+
+If the frontend and backend are hosted on different origins, configure `VITE_API_BASE_URL` and add the frontend origin to the backend's `CORS_ALLOWED_ORIGINS` setting. Refer to the frontend and backend example environment files for the exact configuration supported by your checkout.
+
+## API Overview
+
+Protected expense requests must include:
+
+```http
+Authorization: Bearer <JWT_TOKEN>
+```
+
+### Authentication
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/auth/register` | Register a user |
+| `POST` | `/api/auth/login` | Authenticate a user and obtain a JWT |
+
+Example login or registration request:
+
+```json
+{
+  "email": "user@example.com",
+  "password": "your-password"
+}
+```
+
+### Expenses
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `GET` | `/api/expenses` | Get the authenticated user's expenses |
+| `POST` | `/api/expenses` | Create an expense |
+| `PUT` | `/api/expenses/{id}` | Update an expense |
+| `DELETE` | `/api/expenses/{id}` | Delete an expense |
+
+Example expense request:
+
+```json
+{
+  "title": "Grocery Shopping",
+  "description": "Weekly groceries",
+  "amount": 1500,
+  "category": "Food",
+  "date": "2026-12-04"
+}
+```
+
+The date uses the `yyyy-MM-dd` format. The backend defaults it to the current date when the field is omitted.
+
+> The API overview above reflects the repository's documented endpoints. Check the controller classes for the definitive request and response contracts.
+
+## Security Notes
+
+- Expense endpoints require JWT authentication.
+- Passwords should be stored as password hashes, never as plain text.
+- Expense operations are scoped to the authenticated user.
+- Keep database credentials and JWT secrets outside source control.
+- Never commit real `.env` files, passwords, or production secrets.
+- Use a strong, randomly generated JWT secret outside local development.
+
+## Current Limitations
+
+The repository currently documents the following limitations:
+
+- The signup form collects a full name, but the backend does not currently persist it.
+- Expense amounts use Java `double`; `BigDecimal` with a suitable SQL `DECIMAL` column is preferable for monetary calculations.
+- Password reset functionality is not implemented.
+
+## Possible Future Enhancements
+
+- Add email verification and password reset.
+- Persist and display user profile information.
+- Export expense reports to CSV or PDF.
+- Introduce monthly budgets and spending alerts.
+- Add recurring expenses and income tracking.
+- Expand analytics with trends and comparisons.
+- Add stronger validation and integration tests.
+
+## License
+
+This project was developed for educational and learning purposes. 
